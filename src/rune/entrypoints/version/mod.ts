@@ -9,7 +9,7 @@ const BOLD = "\x1b[1m";
 const DIM = "\x1b[2m";
 const RESET = "\x1b[0m";
 
-const REPO = "mrg-keystone/rune";
+const REPO = "techgoose-labs/rune";
 
 // `rune -v` (aliases: --version, -V, version) — report this build's version and
 // check whether a newer rune has been released.
@@ -152,7 +152,9 @@ export async function runVersion(_args: string[]): Promise<number> {
     if (!isNewer(RUNE_COMMIT, latest)) {
       // The honest part: updating will not help, so do not send anyone in a circle.
       console.log(
-        `${YELLOW}  \`rune update\` will NOT fix this: the ${majorOf(library)}.x CLI ` +
+        `${YELLOW}  \`rune update\` will NOT fix this: the ${
+          majorOf(library)
+        }.x CLI ` +
           `has not been released yet.${RESET}`,
       );
     }

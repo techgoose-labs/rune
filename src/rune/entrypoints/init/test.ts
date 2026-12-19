@@ -303,3 +303,28 @@ Deno.test("runInit — refuses an existing dir that is not a composed-app repo",
     assertEquals(await runInit(["random"]), 2);
   });
 });
+
+Deno.test("overlayRuneBackend — REQ-044: a sprig scaffold that pins the runtime a major behind ends on the generator's major", async () => {
+  await inTempCwd(async (dir) => {
+    const proj = join(dir, "myapp");
+    await fakeSprigScaffold(proj);
+    const path = join(proj, "server", "deno.json");
+    const scaffolded = JSON.parse(await Deno.readTextFile(path));
+    scaffolded.imports = {
+      ...scaffolded.imports,
+      "@techgoose-labs/rune": "jsr:@techgoose-labs/rune@^7.0.1",
+    };
+    await Deno.writeTextFile(path, JSON.stringify(scaffolded, null, 2));
+
+    const ioErrors: string[] = [];
+    await overlayRuneBackend(proj, "myapp", ioErrors);
+    assertEquals(ioErrors, []);
+
+    const { imports } = JSON.parse(await Deno.readTextFile(path));
+    assertEquals(
+      imports["@techgoose-labs/rune"],
+      "jsr:@techgoose-labs/rune@^8",
+    );
+    assertEquals(imports["#assert"], "jsr:@techgoose-labs/rune@^8/assert");
+  });
+});

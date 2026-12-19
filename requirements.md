@@ -660,3 +660,71 @@ boundary, not an endpoint.
 - integration: the Drift, grammar and L1 gates (`deno task verify`);
   `cd lang && cargo test` (the formatter over the rebuilt grammar)
 - e2e: n/a — a language and runtime removal, no page
+
+## REQ-043 — a released rune starts, and updates itself from the repo that publishes its releases
+
+> 2026-12-19, on a report that `rune update` had replaced a working 7.0.1 with
+> 6.0.3 and that the 8.0.0 binary then installed by hand crashed on every
+> command: "fix whatever you need to fix."
+
+Two faults, each reproduced on an Apple-silicon Mac on 2026-12-19:
+
+- **The update home.** `scripts/install.sh`, `rune update` and the newer-release
+  check behind `rune -v` all read `mrg-keystone/rune`, whose newest release is
+  v6.0.3. Releases have been published from `techgoose-labs/rune` since 7.0.0,
+  so `rune update` on 7.0.1 installed 6.0.3 with its skills and agents, and
+  every later binary reported "there is a new version of rune". All of them now
+  read `techgoose-labs/rune`, as do the install commands in the READMEs. The
+  README's develop channel now names the `beta` tag the workflow publishes it
+  under.
+- **The grammar.** The parser reads `lang/grammar/rune.wasm` when it loads.
+  `deno task compile` embeds it (`--include`), but the release workflow and
+  `scripts/install.sh --dev` each carried their own `deno compile` without it,
+  so the 8.0.0 release binary answers every command, `rune update` included,
+  with `NotFound … lang/grammar/rune.wasm`. Both now pass `--include`, and the
+  release workflow runs `dist/rune --version` on the targets its runner can
+  execute before it packages anything.
+
+8.0.0 itself stays broken; the next release from `main` carries the fix. Until
+then a working 8.0.0 is `deno task compile` from the `v8.0.0` tag.
+
+- unit: `src/rune/entrypoints/update/test.ts` —
+  `REQ-043 — the installer reads the repo the updater reads: techgoose-labs/rune`;
+  `REQ-043 — every compile of the rune binary embeds the grammar it reads at startup`;
+  `REQ-043 — the release workflow runs the binary it built before it packages it`;
+  the `installerUrls` tests there and the `latestCommitUrl` tests in
+  `src/rune/entrypoints/version/test.ts` now expect the new home
+- integration: n/a — the three files that must agree are shell, YAML and JSON;
+  the unit tests read all three
+- e2e: the release workflow's own smoke step. By hand on 2026-12-19: the
+  published 8.0.0 tarball (checksum matching) fails `rune --version`; the same
+  commit compiled with `--include` prints `rune 8.0.0`; the five release
+  addresses the fixed installer and updater ask for answer 200
+
+## REQ-044 — a project never keeps rune's runtime a major behind the generator
+
+> 2026-12-19, same report: `rune init` on 8.0.0 left `server/deno.json` with
+> `jsr:@techgoose-labs/rune@^7.0.1` beside `#assert` on `@^8` — "fix whatever
+> you need to fix."
+
+`rune init` overlays a sprig scaffold, and that scaffold pins the runtime
+itself. `ensureImportMap` only ever added missing keys, so a scaffold from a
+sprig that still pins the last major left generated code written for 8 running
+on 7 (the pin resolved to 7.1.0), with `#assert` on a second copy. A
+`jsr:@techgoose-labs/rune@<range>` pin on `@techgoose-labs/rune` or `#assert`
+whose major is below the generator's is now raised to the generator's, and the
+sync note says so. A pin on the same major, ahead of it, without a range, or
+that is not a JSR specifier (a path, a URL) is left as written. This is the one
+exception to "never overwrite the user's values".
+
+sprig's scaffold should pin the current major too; that change is sprig's.
+
+- unit: `src/rune/entrypoints/sync/test.ts` —
+  `ensureImportMap — REQ-044: a runtime pinned a major behind is raised to the generator's major`;
+  `ensureImportMap — REQ-044: an assert pin a major behind is raised with it`;
+  `ensureImportMap — REQ-044: a pin on the generator's major, ahead of it, or not a JSR range is left as written`
+- integration: `src/rune/entrypoints/init/test.ts` —
+  `overlayRuneBackend — REQ-044: a sprig scaffold that pins the runtime a major behind ends on the generator's major`
+- e2e: n/a — no lane runs `rune init` against the installed sprig. By hand on
+  2026-12-19 with sprig 2.1.3: `rune init` from this source writes
+  `jsr:@techgoose-labs/rune@^8` for both

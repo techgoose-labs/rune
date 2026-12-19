@@ -563,6 +563,20 @@ export async function findWorkspaceRoot(dir: string): Promise<string | null> {
   }
 }
 
+// The two specifiers that resolve to rune's runtime. Generated code is written
+// for THIS generator's major and both must resolve to one copy (see
+// REQUIRED_IMPORTS), so a pin left a major behind — a scaffold from a sprig that
+// still pins the last major, a project last synced by an older rune — is raised
+// to the required one (REQ-044). It is the one exception to "never overwrite".
+const RUNTIME_PINS: readonly string[] = ["@techgoose-labs/rune", "#assert"];
+
+/** The major a `jsr:@techgoose-labs/rune@<range>` pin allows, or null for
+ * anything else — no range, a path, a URL — which is left as written. */
+export function runtimeMajor(spec: string): number | null {
+  const m = /^jsr:@techgoose-labs\/rune@[\^~]?(\d+)/.exec(spec);
+  return m ? Number(m[1]) : null;
+}
+
 // Compiler options the generated code needs. class-validator / class-transformer
 // decorators require the legacy experimental-decorator semantics + metadata.
 const REQUIRED_COMPILER_OPTIONS: Record<string, unknown> = {
@@ -572,7 +586,8 @@ const REQUIRED_COMPILER_OPTIONS: Record<string, unknown> = {
 
 /** Ensure the project's deno.json carries the import map the generated code
  * needs. Non-destructive: only adds missing keys, never overwrites the user's
- * values. Creates a minimal deno.json if none exists. Returns a report note. */
+ * values — except a runtime pin a major behind this generator, which is raised
+ * (REQ-044). Creates a minimal deno.json if none exists. Returns a report note. */
 export async function ensureImportMap(
   root: string,
   ioErrors: string[],
@@ -611,6 +626,7 @@ export async function ensureImportMap(
       ? config.imports
       : {};
   const added: string[] = [];
+  const raised: string[] = [];
   // A workspace member never takes a root-only specifier (REQ-004): it is
   // skipped here and, when the root lacks it, pinned at the root below.
   const wsRoot = await findWorkspaceRoot(root);
@@ -619,6 +635,14 @@ export async function ensureImportMap(
     if (!(k in imports)) {
       imports[k] = v;
       added.push(k);
+      continue;
+    }
+    if (!RUNTIME_PINS.includes(k)) continue;
+    const have = runtimeMajor(String(imports[k]));
+    const want = runtimeMajor(v);
+    if (have !== null && want !== null && have < want) {
+      imports[k] = v;
+      raised.push(k);
     }
   }
   // Ensure the decorator compiler options are present (merge, don't clobber).
@@ -648,7 +672,7 @@ export async function ensureImportMap(
     }
   }
 
-  if (existed && added.length === 0) return hoistNote;
+  if (existed && added.length === 0 && raised.length === 0) return hoistNote;
   config.imports = imports;
   try {
     await Deno.writeTextFile(path, JSON.stringify(config, null, 2) + "\n");
@@ -657,8 +681,14 @@ export async function ensureImportMap(
     ioErrors.push(`deno.json: ${errMessage(e)}`);
     return null;
   }
+  const changes = [
+    added.length > 0 ? `added ${added.join(", ")}` : "",
+    raised.length > 0
+      ? `raised ${raised.join(", ")} to this generator's major`
+      : "",
+  ].filter(Boolean).join("; ");
   const note = existed
-    ? `updated deno.json import map (added ${added.join(", ")})`
+    ? `updated deno.json import map (${changes})`
     : "created deno.json with the import map (project is ready to type-check)";
   return hoistNote ? `${note}; ${hoistNote}` : note;
 }

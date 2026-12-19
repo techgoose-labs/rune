@@ -9,7 +9,7 @@ request-scoped structured logging to Datadog, and first-class sprig frontend
 hosting.
 
 > This package is the **runtime layer** of
-> [rune](https://github.com/mrg-keystone/rune) — rune-generated projects target it.
+> [rune](https://github.com/techgoose-labs/rune) — rune-generated projects target it.
 > It also runs perfectly well standalone; this README documents that standalone
 > surface.
 
@@ -630,7 +630,7 @@ A module's endpoints can declare their **process order** and **data
 dependencies** right on the handler, so keep can (1) serve them, (2) document
 them in Swagger, (3) render an interactive **cake** per module, and
 (4) drive them headlessly. This is the surface the
-[`rune`](https://github.com/mrg-keystone/rune) workflow generates into.
+[`rune`](https://github.com/techgoose-labs/rune) workflow generates into.
 
 ### `@EndpointController` / `@Endpoint`
 
@@ -717,7 +717,7 @@ outside the active flow don't gate (so a join can depend on every alternative).
 `stub: true` marks a **generated stand-in** endpoint that mints placeholder
 values — not part of the real process. The cake badges it with a `stub`
 chip, and the contract auto-wiring treats it as a producer like any other (this
-is what [`rune`](https://github.com/mrg-keystone/rune)'s ghost-stub module
+is what [`rune`](https://github.com/techgoose-labs/rune)'s ghost-stub module
 generates for external inputs nothing produces yet).
 
 ### The cake (per module)
@@ -875,7 +875,7 @@ process is serving); status-file `errors` render in the page banner, and a
 "server restarting…" notice appears while the server is unreachable. Session
 state lives in `localStorage`, so statuses, captures, and edited bodies
 survive the reload. This is the channel
-[`rune dev`](https://github.com/mrg-keystone/rune) drives — its watcher
+[`rune dev`](https://github.com/techgoose-labs/rune) drives — its watcher
 checks/re-syncs the spec on save, restarts the app under `KEEP_DEV`, and the
 open docs pages pick up the new boot by themselves.
 

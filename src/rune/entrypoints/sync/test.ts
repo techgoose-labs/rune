@@ -1414,3 +1414,66 @@ Deno.test("REQ-007: the emitted test:unit and test:int commands run exactly thei
     await Deno.remove(tmp, { recursive: true });
   }
 });
+
+// REQ-044 — a project never keeps rune's runtime a major behind the generator.
+// `rune init` overlays a sprig scaffold, and sprig's scaffold pins the runtime
+// itself; when that pin lags, generated code written for this major ran on the
+// last one.
+const RUNTIME = "@techgoose-labs/rune";
+
+async function importsAfter(
+  existing: Record<string, string>,
+): Promise<{ imports: Record<string, string>; note: string | null }> {
+  const root = await tempProject();
+  try {
+    await Deno.writeTextFile(
+      join(root, "deno.json"),
+      JSON.stringify({ imports: existing }, null, 2),
+    );
+    const ioErrors: string[] = [];
+    const note = await ensureImportMap(root, ioErrors);
+    assertEquals(ioErrors, []);
+    const { imports } = JSON.parse(
+      await Deno.readTextFile(join(root, "deno.json")),
+    );
+    return { imports, note };
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+}
+
+Deno.test("ensureImportMap — REQ-044: a runtime pinned a major behind is raised to the generator's major", async () => {
+  const { imports, note } = await importsAfter({
+    [RUNTIME]: "jsr:@techgoose-labs/rune@^7.0.1",
+  });
+  assertEquals(imports[RUNTIME], "jsr:@techgoose-labs/rune@^8");
+  assertEquals(imports["#assert"], "jsr:@techgoose-labs/rune@^8/assert");
+  assert(
+    note !== null && note.includes("raised") && note.includes(RUNTIME),
+    `note: ${note}`,
+  );
+});
+
+Deno.test("ensureImportMap — REQ-044: an assert pin a major behind is raised with it", async () => {
+  const { imports } = await importsAfter({
+    [RUNTIME]: "jsr:@techgoose-labs/rune@^7",
+    "#assert": "jsr:@techgoose-labs/rune@^7/assert",
+  });
+  assertEquals(imports[RUNTIME], "jsr:@techgoose-labs/rune@^8");
+  assertEquals(imports["#assert"], "jsr:@techgoose-labs/rune@^8/assert");
+});
+
+Deno.test("ensureImportMap — REQ-044: a pin on the generator's major, ahead of it, or not a JSR range is left as written", async () => {
+  for (
+    const pin of [
+      "jsr:@techgoose-labs/rune@^8.0.3",
+      "jsr:@techgoose-labs/rune@8.1.0",
+      "jsr:@techgoose-labs/rune@^9",
+      "jsr:@techgoose-labs/rune",
+      "../keep/mod.ts",
+    ]
+  ) {
+    const { imports } = await importsAfter({ [RUNTIME]: pin });
+    assertEquals(imports[RUNTIME], pin);
+  }
+});

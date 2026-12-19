@@ -102,10 +102,12 @@ jobs:
         include:
           - os: macos-latest
             target: aarch64-apple-darwin
+            smoke: true
           - os: macos-latest # cross-compiled from arm64 (macos-13 runners unavailable)
             target: x86_64-apple-darwin
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+            smoke: true
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
@@ -123,7 +125,8 @@ jobs:
           deno run --allow-read --allow-run --allow-write src/bootstrap/config.ts
           deno run --allow-read --allow-write scripts/gen-shape-docs.ts
           deno run --allow-read --allow-run --allow-write --allow-env scripts/gen-version.ts
-          deno compile --allow-read --allow-write --allow-net --allow-env --allow-run \
+          deno compile --include lang/grammar/rune.wasm \
+            --allow-read --allow-write --allow-net --allow-env --allow-run \
             --target ${{ matrix.target }} -o dist/rune src/bootstrap/mod.ts
           (cd lang && cargo build --release --target ${{ matrix.target }})
           mkdir -p dist
@@ -133,6 +136,14 @@ jobs:
       - name: Ad-hoc codesign (macOS)
         if: runner.os == 'macOS'
         run: codesign -s - --force dist/rune dist/rune-lsp dist/rune-syntax
+
+      - name: Smoke — the built binary starts
+        # REQ-043: 8.0.0 was compiled without its grammar and crashed on every
+        # command, `rune update` included. A binary that cannot start must not
+        # be packaged. Runs where the runner can execute the target (the Intel
+        # macOS build is cross-compiled on an arm64 runner).
+        if: matrix.smoke
+        run: dist/rune --version
 
       - name: Package
         # The Claude Code skills + agents ship INSIDE the tarball as skill/ and

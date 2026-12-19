@@ -3,7 +3,7 @@ import { basename, dirname } from "#std/path";
 const RED = "\x1b[31m";
 const RESET = "\x1b[0m";
 
-const REPO = "mrg-keystone/rune";
+const REPO = "techgoose-labs/rune";
 
 // `rune update [tag]` (alias: upgrade) — self-update. Fetches install.sh and
 // runs it: the installer uninstalls every prior copy, installs the rolling

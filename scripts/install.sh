@@ -10,7 +10,7 @@
 # Installs CLEANLY: it first UNINSTALLS any existing rune (every known location),
 # then installs one fresh copy — so you never accumulate stale/duplicate binaries.
 #
-#   curl -fsSL https://github.com/mrg-keystone/rune/releases/download/latest/install.sh | sh
+#   curl -fsSL https://github.com/techgoose-labs/rune/releases/download/latest/install.sh | sh
 #
 # Local dev build (compile from THIS checkout, skip the GitHub release):
 #   deno task install        (= sh scripts/install.sh --dev)
@@ -28,7 +28,7 @@
 # `deno lsp`. Set SHAPE_NO_LSP=1 to skip them.
 set -eu
 
-REPO="mrg-keystone/rune"
+REPO="techgoose-labs/rune"
 BINDIR="${RUNE_INSTALL:-$HOME/.deno/bin}"
 RUNE_REF="${RUNE_REF:-main}"
 # The binaries this installer manages. Add a fourth here and every loop below
@@ -177,7 +177,10 @@ if [ "$DEV" = "1" ]; then
   # is required because `deno compile` below statically imports the generated file.
   ( cd "$repo" && deno run --allow-read --allow-run --allow-write --allow-env \
     scripts/gen-version.ts )
-  deno compile --allow-read --allow-write --allow-net --allow-env --allow-run \
+  # --include: the parser reads the grammar's wasm at startup, and a compiled
+  # binary only carries the files it is told to (REQ-043).
+  deno compile --include "$repo/lang/grammar/rune.wasm" \
+    --allow-read --allow-write --allow-net --allow-env --allow-run \
     --config "$repo/deno.json" -o "$BINDIR/rune" "$repo/src/bootstrap/mod.ts"
 
   # Rust helpers only change with the Rust sources — reuse an existing build.
